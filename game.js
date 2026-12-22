@@ -29,6 +29,7 @@ function resize() {
   W = window.innerWidth; H = window.innerHeight;
   renderer.setSize(W, H, false);
   camera.aspect = W / H; camera.updateProjectionMatrix();
+  if (window.__layoutReady) applyLayout();
 }
 window.addEventListener('resize', resize); resize();
 
@@ -974,7 +975,7 @@ function combatTick(dt) {
   }
 }
 const bf = $('bFire');
-bf.addEventListener('pointerdown', e => { e.preventDefault(); firing = true; try { bf.setPointerCapture(e.pointerId); } catch (er) { } });
+bf.addEventListener('pointerdown', e => { if (layEdit) return; e.preventDefault(); firing = true; try { bf.setPointerCapture(e.pointerId); } catch (er) { } });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bf.addEventListener(ev, () => { firing = false; });
 bf.addEventListener('contextmenu', e => e.preventDefault());
 $('bRespawn').addEventListener('click', respawn);
@@ -1077,8 +1078,8 @@ function carTick(dt, ix, iz, mag) {
   }
   if (car.in) { $('chS').textContent = Math.round(Math.abs(car.v) * 3.6); $('chF').style.width = car.fuel + '%'; $('chF').style.background = car.fuel < 20 ? '#ff5a4a' : '#ffb347'; $('chH').style.width = car.hp + '%'; $('chH').style.background = car.hp < 30 ? '#ff5a4a' : '#7fd58a'; }
 }
-$('bUse').addEventListener('click', () => { if (!playing) return; car.in ? leaveCar() : enterCar(); });
-$('bFix').addEventListener('click', () => { if (playing) carFix(); });
+$('bUse').addEventListener('click', () => { if (!playing || layEdit) return; car.in ? leaveCar() : enterCar(); });
+$('bFix').addEventListener('click', () => { if (playing && !layEdit) carFix(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveCar(); });
 window.addEventListener('pagehide', saveCar);
 
@@ -1107,10 +1108,67 @@ $('bSet').addEventListener('click', () => { $('set').hidden = false; });
 $('sClose').addEventListener('click', () => { $('set').hidden = true; });
 for (const [id, k] of [['pGas', 'gas'], ['pBrk', 'brk'], ['pL', 'l'], ['pR', 'r']]) {
   const el = $(id);
-  el.addEventListener('pointerdown', e => { e.preventDefault(); pedal[k] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (er) { } });
+  el.addEventListener('pointerdown', e => { if (layEdit) return; e.preventDefault(); pedal[k] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (er) { } });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { pedal[k] = 0; el.classList.remove('on'); });
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
+
+/* ---------- button layout editor ---------- */
+const LAYK = 'empty-road-layout-v1';
+const CTL = {
+  fire: { el: 'bFire', name: 'Огонь', size: 92, fs: 20, cx: 770 / 844, cy: 310 / 390, shape: 'round' },
+  use: { el: 'bUse', name: 'Сесть / выйти', size: 84, fs: 17, cx: 770 / 844, cy: 200 / 390, shape: 'round' },
+  fix: { el: 'bFix', name: 'Заправить / чинить', size: 90, fs: 12, cx: 770 / 844, cy: 112 / 390, shape: 'round' },
+  gas: { el: 'pGas', name: 'Газ', size: 96, fs: 32, cx: 76 / 844, cy: 212 / 390, shape: 'soft' },
+  brk: { el: 'pBrk', name: 'Тормоз', size: 96, fs: 32, cx: 76 / 844, cy: 318 / 390, shape: 'soft' },
+  left: { el: 'pL', name: 'Руль влево', size: 96, fs: 32, cx: 656 / 844, cy: 318 / 390, shape: 'soft' },
+  right: { el: 'pR', name: 'Руль вправо', size: 96, fs: 32, cx: 768 / 844, cy: 318 / 390, shape: 'soft' }
+};
+let layout = {}, layEdit = false, laySel = null, layDrag = null;
+try { const o = JSON.parse(localStorage.getItem(LAYK)); if (o && typeof o === 'object') for (const id in CTL) { const v = o[id]; if (v && [v.cx, v.cy, v.s, v.op].every(Number.isFinite) && ['round', 'soft', 'square'].includes(v.shape)) layout[id] = { cx: clamp(v.cx, .03, .97), cy: clamp(v.cy, .05, .95), s: clamp(v.s, .5, 1.7), op: clamp(v.op, .3, 1), shape: v.shape }; } } catch (e) { }
+const layOf = id => Object.assign({ cx: CTL[id].cx, cy: CTL[id].cy, s: 1, shape: CTL[id].shape, op: 1 }, layout[id] || {});
+function saveLayout() { try { localStorage.setItem(LAYK, JSON.stringify(layout)); } catch (e) { } }
+function applyLayout() {
+  for (const id in CTL) {
+    const d = CTL[id], o = layOf(id), el = $(d.el), sz = d.size * o.s, s = el.style;
+    s.left = (o.cx * W - sz / 2) + 'px'; s.top = (o.cy * H - sz / 2) + 'px'; s.right = 'auto'; s.bottom = 'auto'; s.width = s.height = sz + 'px';
+    s.fontSize = (d.fs * o.s) + 'px'; s.borderRadius = o.shape === 'round' ? '50%' : o.shape === 'soft' ? (sz * .24) + 'px' : '6px'; s.opacity = o.op;
+  }
+}
+function selCtl(id) {
+  laySel = id; for (const k in CTL) $(CTL[k].el).classList.toggle('sel', k === id);
+  const o = id ? layOf(id) : null; $('layName').textContent = id ? CTL[id].name : 'Нажмите на кнопку';
+  $('laySize').value = o ? o.s : 1; $('layOp').value = o ? o.op : 1; $('laySize').disabled = $('layOp').disabled = !id;
+  document.querySelectorAll('#layShape button').forEach(b => { b.disabled = !id; b.classList.toggle('on', !!o && o.shape === b.dataset.v); });
+}
+function setLay(id, patch) { layout[id] = Object.assign(layOf(id), patch); applyLayout(); saveLayout(); }
+function enterLay() {
+  layEdit = true; st.move.id = st.aim.id = -1; firing = false; $('set').hidden = true; $('lay').hidden = false; $('hud').classList.add('layedit');
+  for (const id in CTL) $(CTL[id].el).hidden = false; $('ped').hidden = false; selCtl(null); applyLayout();
+}
+function exitLay() {
+  layEdit = false; $('lay').hidden = true; $('hud').classList.remove('layedit'); $('set').hidden = false; carUiKey = '';
+  for (const id in CTL) { $(CTL[id].el).classList.remove('sel'); } $('bUse').hidden = $('bFix').hidden = true; $('ped').hidden = true;
+}
+for (const id in CTL) {
+  const el = $(CTL[id].el);
+  el.addEventListener('pointerdown', e => {
+    if (!layEdit) return; e.preventDefault(); e.stopImmediatePropagation(); selCtl(id); const o = layOf(id);
+    layDrag = { id, pid: e.pointerId, dx: o.cx * W - e.clientX, dy: o.cy * H - e.clientY }; try { el.setPointerCapture(e.pointerId); } catch (er) { }
+  }, true);
+  el.addEventListener('pointermove', e => {
+    if (!layEdit || !layDrag || layDrag.pid !== e.pointerId) return;
+    setLay(layDrag.id, { cx: clamp((e.clientX + layDrag.dx) / W, .03, .97), cy: clamp((e.clientY + layDrag.dy) / H, .05, .95) });
+  });
+  for (const ev of ['pointerup', 'pointercancel']) el.addEventListener(ev, () => { layDrag = null; });
+}
+$('laySize').addEventListener('input', () => { if (laySel) setLay(laySel, { s: parseFloat($('laySize').value) }); });
+$('layOp').addEventListener('input', () => { if (laySel) setLay(laySel, { op: parseFloat($('layOp').value) }); });
+document.querySelectorAll('#layShape button').forEach(b => b.addEventListener('click', () => { if (laySel) { setLay(laySel, { shape: b.dataset.v }); selCtl(laySel); } }));
+$('layReset').addEventListener('click', () => { layout = {}; saveLayout(); applyLayout(); selCtl(laySel); });
+$('layDone').addEventListener('click', exitLay);
+$('bLay').addEventListener('click', enterLay);
+window.__layoutReady = true; applyLayout();
 
 /* ---------- loop ---------- */
 const cam = { x: 0, z: 0 };
@@ -1200,7 +1258,7 @@ function update(dt) {
 
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (playing) update(dt);
+  if (playing && !layEdit && $('set').hidden) update(dt);
   else { hour = (hour + dt * HOURS_PER_SEC * .5) % 24; applyTime(hour); }
   drawStick(st.move); drawStick(st.aim);
   renderer.render(scene, camera);
@@ -1227,6 +1285,6 @@ $('go').addEventListener('click', () => {
   initAudio(); goFullscreen(); $('scr').hidden = true; $('hud').hidden = false; playing = true;
   banner(zone.name, 2600);
 });
-window.__g = { settings, applySettings, sun, car, enterCar, leaveCar, carFix, enemies, mkEnemy, hurt: hurtPlayer, setFiring(v) { firing = v; }, get ammo() { return ammo; }, get inv() { return inv; }, get build() { return build; }, get P() { return P; }, setTime(h) { hour = h; }, get zoneIdx() { return zoneIdx; }, get S() { return S; }, keys, build, start() { $('go').click(); }, setBuild, selAct, addObj(t, x, z) { zoneD.objs.push(makeObj(t, x, z)); build.sel = zoneD.objs.length - 1; touchEdit(); rebuildNow(); }, get objs() { return zoneD.objs; }, get lamps() { return zone.dyn.lamps; }, project(x, z) { const v = new THREE.Vector3(x, 0, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, plots() { return zoneD.objs.filter(o => o.t === 'plot'); }, plotAt, roadX: z => roadX(z) };
+window.__g = { layout() { return layout; }, enterLay, exitLay, settings, applySettings, sun, car, enterCar, leaveCar, carFix, enemies, mkEnemy, hurt: hurtPlayer, setFiring(v) { firing = v; }, get ammo() { return ammo; }, get inv() { return inv; }, get build() { return build; }, get P() { return P; }, setTime(h) { hour = h; }, get zoneIdx() { return zoneIdx; }, get S() { return S; }, keys, build, start() { $('go').click(); }, setBuild, selAct, addObj(t, x, z) { zoneD.objs.push(makeObj(t, x, z)); build.sel = zoneD.objs.length - 1; touchEdit(); rebuildNow(); }, get objs() { return zoneD.objs; }, get lamps() { return zone.dyn.lamps; }, project(x, z) { const v = new THREE.Vector3(x, 0, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, plots() { return zoneD.objs.filter(o => o.t === 'plot'); }, plotAt, roadX: z => roadX(z) };
 requestAnimationFrame(frame);
 })();

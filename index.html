@@ -94,21 +94,12 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 #hp { width: 150px; height: 8px; margin-top: 6px; background: rgba(0,0,0,.5); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 #hp i { display: block; height: 100%; width: 100%; background: #7fd58a; transition: width .2s; }
 #hurt { position: absolute; inset: 0; opacity: 0; pointer-events: none; box-shadow: inset 0 0 120px 30px rgba(220, 30, 20, .75); }
-#bFire { position: absolute; right: max(28px, env(safe-area-inset-right, 0px)); bottom: 34px; width: 92px; height: 92px; border-radius: 50%; border: 2px solid rgba(255, 120, 90, .7); background: rgba(150, 30, 20, .45); color: #ffe0d6; font-family: var(--font); display: grid; place-content: center; text-align: center; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
-#bFire b { font-size: 20px; letter-spacing: .08em; line-height: 1; }
-#bFire span { font-size: 16px; color: #ffb9a8; }
-#bFire:active { background: rgba(220, 50, 30, .65); }
 #dead { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(40, 0, 0, .72); padding: 20px; z-index: 5; }
 #dead .card { display: grid; gap: 14px; max-width: 420px; text-align: center; justify-items: center; }
 #dead h2 { margin: 0; font-size: 40px; letter-spacing: .1em; text-transform: uppercase; color: #ff7a66; }
 #dead p { margin: 0; color: var(--ink); font-size: 18px; }
 #bRespawn { font: 700 20px var(--font); letter-spacing: .1em; color: #1a1006; background: var(--amber); border: 0; padding: 14px 28px; border-radius: 2px; }
 
-#bUse, #bFix { position: absolute; border-radius: 40px; border: 2px solid rgba(255, 179, 71, .75); background: rgba(70, 45, 10, .6); color: #ffe2b0; font: 700 18px var(--font); letter-spacing: .08em; padding: 0 18px; height: 60px; pointer-events: auto; touch-action: manipulation; }
-#bUse { right: 140px; bottom: 50px; }
-#bUse.drv { right: max(28px, env(safe-area-inset-right, 0px)); bottom: 34px; height: 76px; padding: 0 26px; }
-#bFix { right: max(28px, env(safe-area-inset-right, 0px)); bottom: 150px; height: 48px; font-size: 15px; }
-#bFix.drv { bottom: 124px; }
 #carhud { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; display: grid; grid-template-columns: auto auto 90px auto 90px auto; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 6px 16px; }
 #carhud b { font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
 #carhud small, #carhud span { font-size: 12px; letter-spacing: .1em; color: var(--dim); font-weight: 600; }
@@ -125,15 +116,30 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 #set p { margin: 0; font-size: 14px; color: var(--dim); }
 #set input[type=range] { width: 100%; accent-color: var(--amber); }
 #ped { position: absolute; inset: 0; pointer-events: none; }
-.pd { position: absolute; width: 96px; height: 96px; border-radius: 22px; border: 2px solid rgba(170, 195, 255, .45); background: rgba(8, 14, 26, .5); color: var(--ink); font: 700 34px var(--font); pointer-events: auto; touch-action: none; display: grid; place-content: center; text-align: center; -webkit-tap-highlight-color: transparent; }
-.pd small { font-size: 13px; letter-spacing: .08em; display: block; }
-.pd.on { background: rgba(255, 179, 71, .35); border-color: rgba(255, 179, 71, .8); }
-#pGas { left: max(28px, env(safe-area-inset-left, 0px)); bottom: 130px; }
-#pBrk { left: max(28px, env(safe-area-inset-left, 0px)); bottom: 24px; }
-#pR { right: max(28px, env(safe-area-inset-right, 0px)); bottom: 24px; }
-#pL { right: calc(max(28px, env(safe-area-inset-right, 0px)) + 112px); bottom: 24px; }
-#hud.pedmode #bUse.drv { bottom: 140px; height: 60px; }
-#hud.pedmode #bFix.drv { bottom: 212px; }
+
+.ctl { position: absolute; display: grid; place-content: center; text-align: center; line-height: 1.05; padding: 0; margin: 0; font-family: var(--font); font-weight: 700; letter-spacing: .06em; color: var(--ink); border: 2px solid rgba(170, 195, 255, .45); background: rgba(8, 14, 26, .5); pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; }
+.ctl small, .ctl span { display: block; font-size: .5em; letter-spacing: .08em; font-weight: 600; }
+.ctl b { font-size: 1em; letter-spacing: .08em; }
+.ctl.fire { border-color: rgba(255, 120, 90, .7); background: rgba(150, 30, 20, .45); color: #ffe0d6; }
+.ctl.fire span { color: #ffb9a8; font-size: .8em; }
+.ctl.fire:active { background: rgba(220, 50, 30, .65); }
+.ctl.act { border-color: rgba(255, 179, 71, .75); background: rgba(70, 45, 10, .6); color: #ffe2b0; }
+.ctl.on { background: rgba(255, 179, 71, .35); border-color: rgba(255, 179, 71, .8); }
+#hud.layedit .ctl { outline: 2px dashed rgba(255, 255, 255, .5); outline-offset: 3px; }
+#hud.layedit .ctl.sel { outline: 2px solid var(--amber); }
+#hud.layedit #tr, #hud.layedit #tl { opacity: .25; }
+#lay { position: fixed; left: 0; right: 0; top: 0; z-index: 7; display: grid; justify-items: start; padding: 8px 12px; pointer-events: none; }
+#layBar { pointer-events: auto; display: grid; gap: 8px; width: min(560px, calc(100% - 24px)); background: rgba(4, 7, 12, .9); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+#layBar .r { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#layName { font-size: 20px; font-weight: 700; letter-spacing: .06em; color: var(--amber); min-width: 150px; }
+#layBar label { font-size: 13px; letter-spacing: .06em; color: var(--dim); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+#layBar input[type=range] { width: 110px; accent-color: var(--amber); }
+.pb:disabled { opacity: .35; }
+#set .seg.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cd { display: grid; gap: 4px; justify-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px; color: var(--ink); font: 700 14px var(--font); letter-spacing: .05em; }
+.cd.on { border-color: rgba(255, 179, 71, .8); background: rgba(255, 179, 71, .16); color: #ffd9a0; }
+.cd svg { width: 100%; height: auto; display: block; }
+.cd svg text { font-family: var(--font); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { #fade, #banner { transition: none; } }
 </style>
 </head>
@@ -155,10 +161,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   <div id="banner"></div>
   <div id="hurt"></div>
   <div id="carhud" hidden><b id="chS">0</b><small>КМ/Ч</small><div class="cb"><i id="chF"></i></div><span>ТОПЛИВО</span><div class="cb"><i id="chH"></i></div><span>МАШИНА</span></div>
-  <div id="ped" hidden><button class="pd" id="pGas" type="button">▲<small>ГАЗ</small></button><button class="pd" id="pBrk" type="button">▼<small>ТОРМОЗ</small></button><button class="pd" id="pL" type="button">◀</button><button class="pd" id="pR" type="button">▶</button></div>
-  <button id="bUse" type="button" hidden>СЕСТЬ</button>
-  <button id="bFix" type="button" hidden>ЗАПРАВИТЬ</button>
-  <button id="bFire" type="button" aria-label="Огонь, автонаведение"><b>ОГОНЬ</b><span>24</span></button>
+  <div id="ped" hidden><button class="ctl" id="pGas" type="button">▲<small>ГАЗ</small></button><button class="ctl" id="pBrk" type="button">▼<small>ТОРМОЗ</small></button><button class="ctl" id="pL" type="button">◀</button><button class="ctl" id="pR" type="button">▶</button></div>
+  <button id="bUse" class="ctl act" type="button" hidden>СЕСТЬ</button>
+  <button id="bFix" class="ctl act" type="button" hidden>ЗАПРАВИТЬ</button>
+  <button id="bFire" class="ctl fire" type="button" aria-label="Огонь, автонаведение"><b>ОГОНЬ</b><span>24</span></button>
   <div id="bp" hidden>
     <div id="sel" hidden><span id="selT"></span><button class="pb" type="button" data-a="rl" aria-label="Повернуть влево">⟲</button><button class="pb" type="button" data-a="rr" aria-label="Повернуть вправо">⟳</button><button class="pb" type="button" data-a="road">ПО ДОРОГЕ</button><button class="pb" type="button" data-a="up">УЛУЧШИТЬ</button><button class="pb" type="button" data-a="big">БОЛЬШЕ</button><button class="pb" type="button" data-a="small">МЕНЬШЕ</button><button class="pb dng" type="button" data-a="del">УДАЛИТЬ</button></div>
     <div id="pal"></div>
@@ -168,10 +174,17 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   <div id="perf"></div>
 </div>
 <div id="dead" hidden><div class="card"><h2>Вы погибли</h2><p>Монстры достались ночи. Вы очнётесь у входа в локацию, постройки и запасы сохранились.</p><button id="bRespawn" type="button">ВОЗРОДИТЬСЯ</button></div></div>
+<div id="lay" hidden>
+  <div id="layBar">
+    <div class="r"><span id="layName">Нажмите на кнопку</span><label>Размер <input type="range" id="laySize" min="0.5" max="1.7" step="0.05" aria-label="Размер кнопки"></label><label>Прозрачность <input type="range" id="layOp" min="0.3" max="1" step="0.05" aria-label="Прозрачность кнопки"></label></div>
+    <div class="r"><div class="seg" id="layShape" style="display:flex;gap:6px"><button class="pb" type="button" data-v="round">КРУГ</button><button class="pb" type="button" data-v="soft">СКРУГЛЁННАЯ</button><button class="pb" type="button" data-v="square">КВАДРАТ</button></div><button class="pb" id="layReset" type="button">СБРОСИТЬ ВСЁ</button><button class="pb on" id="layDone" type="button">ГОТОВО</button></div>
+    <span style="font-size:13px;color:var(--dim)">Перетаскивай кнопки пальцем. Огонь и руль ▶ стоят в одном месте: они не бывают на экране вместе.</span>
+  </div>
+</div>
 <div id="set" hidden>
   <div class="card">
     <h2>Настройки</h2>
-    <div class="srow"><label>Управление машиной</label><div class="seg" data-k="drive"><button class="pb" type="button" data-v="split">ДВА СТИКА</button><button class="pb" type="button" data-v="btn">КНОПКИ</button><button class="pb" type="button" data-v="one">ОДИН СТИК</button></div><p id="driveHint"></p></div>
+    <div class="srow"><label>Управление машиной</label><div class="seg cards" data-k="drive"><button class="cd" type="button" data-v="split"><svg viewBox="0 0 160 80" aria-hidden="true"><rect x="1" y="1" width="158" height="78" rx="8" fill="#0a1018" stroke="#5a6a88"/><path d="M66 79 L76 6 L84 6 L94 79 Z" fill="#1b222c"/><rect x="73" y="38" width="14" height="24" rx="3" fill="#4d5a3f"/><circle cx="30" cy="52" r="17" fill="none" stroke="#ffb347" stroke-width="2"/><circle cx="30" cy="52" r="6" fill="#ffb347" opacity=".6"/><text x="30" y="41" text-anchor="middle" font-size="9" fill="#ffb347">▲</text><text x="30" y="67" text-anchor="middle" font-size="9" fill="#ffb347">▼</text><text x="30" y="20" text-anchor="middle" font-size="8" fill="#d4e0f4">ГАЗ · ТОРМОЗ</text><circle cx="130" cy="52" r="17" fill="none" stroke="#ffb347" stroke-width="2"/><circle cx="130" cy="52" r="6" fill="#ffb347" opacity=".6"/><text x="115" y="55" text-anchor="middle" font-size="9" fill="#ffb347">◀</text><text x="145" y="55" text-anchor="middle" font-size="9" fill="#ffb347">▶</text><text x="130" y="20" text-anchor="middle" font-size="8" fill="#d4e0f4">РУЛЬ</text></svg><span>ДВА СТИКА</span></button><button class="cd" type="button" data-v="btn"><svg viewBox="0 0 160 80" aria-hidden="true"><rect x="1" y="1" width="158" height="78" rx="8" fill="#0a1018" stroke="#5a6a88"/><path d="M66 79 L76 6 L84 6 L94 79 Z" fill="#1b222c"/><rect x="73" y="38" width="14" height="24" rx="3" fill="#4d5a3f"/><rect x="8" y="16" width="26" height="26" rx="7" fill="none" stroke="#ffb347" stroke-width="2"/><rect x="8" y="48" width="26" height="26" rx="7" fill="none" stroke="#ffb347" stroke-width="2"/><text x="21" y="34" text-anchor="middle" font-size="10" fill="#ffb347">▲</text><text x="21" y="66" text-anchor="middle" font-size="10" fill="#ffb347">▼</text><rect x="100" y="48" width="26" height="26" rx="7" fill="none" stroke="#ffb347" stroke-width="2"/><rect x="130" y="48" width="26" height="26" rx="7" fill="none" stroke="#ffb347" stroke-width="2"/><text x="113" y="66" text-anchor="middle" font-size="10" fill="#ffb347">◀</text><text x="143" y="66" text-anchor="middle" font-size="10" fill="#ffb347">▶</text><text x="21" y="12" text-anchor="middle" font-size="8" fill="#d4e0f4">ГАЗ</text><text x="128" y="42" text-anchor="middle" font-size="8" fill="#d4e0f4">РУЛЬ</text></svg><span>КНОПКИ</span></button><button class="cd" type="button" data-v="one"><svg viewBox="0 0 160 80" aria-hidden="true"><rect x="1" y="1" width="158" height="78" rx="8" fill="#0a1018" stroke="#5a6a88"/><path d="M66 79 L76 6 L84 6 L94 79 Z" fill="#1b222c"/><rect x="73" y="38" width="14" height="24" rx="3" fill="#4d5a3f"/><circle cx="32" cy="48" r="20" fill="none" stroke="#ffb347" stroke-width="2"/><circle cx="32" cy="48" r="6" fill="#ffb347" opacity=".6"/><text x="32" y="35" text-anchor="middle" font-size="9" fill="#ffb347">▲</text><text x="32" y="66" text-anchor="middle" font-size="9" fill="#ffb347">▼</text><text x="15" y="51" text-anchor="middle" font-size="9" fill="#ffb347">◀</text><text x="49" y="51" text-anchor="middle" font-size="9" fill="#ffb347">▶</text><text x="32" y="18" text-anchor="middle" font-size="8" fill="#d4e0f4">ВСЁ ЗДЕСЬ</text></svg><span>ОДИН СТИК</span></button></div><p id="driveHint"></p></div>
     <div class="srow"><label>Чувствительность руля <b id="sensV">1.0</b></label><input type="range" id="sens" min="0.4" max="1.6" step="0.1" aria-label="Чувствительность руля"></div>
     <div class="srow"><label>Звук</label><div class="seg" data-k="sound"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
     <div class="srow"><label>Часы и название места</label><div class="seg" data-k="hudClock"><button class="pb" type="button" data-v="1">ПОКАЗАТЬ</button><button class="pb" type="button" data-v="0">СКРЫТЬ</button></div></div>
@@ -179,7 +192,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
     <div class="srow"><label>Тени днём</label><div class="seg" data-k="shDay"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
     <div class="srow"><label>Тени от фонаря</label><div class="seg" data-k="shTorch"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
     <div class="srow"><label>Режим разработчика: РЕДАКТОР, +3 Ч, FPS</label><div class="seg" data-k="dev"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
-    <div class="row"><button class="pb" id="sClose" type="button">ЗАКРЫТЬ</button></div>
+    <div class="row"><button class="pb" id="bLay" type="button">РАСКЛАДКА КНОПОК</button><button class="pb" id="sClose" type="button">ЗАКРЫТЬ</button></div>
   </div>
 </div>
 <div id="dlg" hidden>
