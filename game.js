@@ -416,7 +416,7 @@ function buildFurn(o, parent) {
 
 function buildObjs() {
   const og = zone.objGroup; disposeGroup(og); while (og.children.length) og.remove(og.children[0]);
-  zone.dyn.lamps.length = 0; zone.dyn.grids.length = 0; resetColliders(); addGateColliders();
+  zone.dyn.lamps.length = 0; zone.dyn.grids.length = 0; resetColliders(); addGateColliders(); carColliders();
   const tr = [], rk = [], bs = [];
   for (const o of zoneD.objs) {
     switch (o.t) {
@@ -537,6 +537,9 @@ let inv = { w: 40, t: 20, m: 20 };
 try { const s = JSON.parse(localStorage.getItem('empty-road-inv-v1')); if (s && [s.w, s.t, s.m].every(Number.isFinite)) inv = s; } catch (e) { }
 let invTm = 0;
 let ammo = 24; try { const a = JSON.parse(localStorage.getItem('empty-road-ammo-v1')); if (Number.isFinite(a)) ammo = clamp(a, 0, 99); } catch (e) { }
+const car = { x: 0, z: 0, ang: -Math.PI / 2, v: 0, steer: 0, fuel: 70, hp: 100, zone: 0, in: false, cans: 1, broken: false, placed: false, col: null, braking: false };
+try { const c = JSON.parse(localStorage.getItem('empty-road-car-v1')); if (c && [c.x, c.z, c.ang, c.fuel, c.hp, c.zone, c.cans].every(Number.isFinite)) Object.assign(car, { x: c.x, z: c.z, ang: c.ang, fuel: clamp(c.fuel, 0, 100), hp: clamp(c.hp, 0, 100), zone: c.zone, cans: clamp(c.cans, 0, 99), broken: c.hp <= 0, placed: true }); } catch (e) { }
+function saveCar() { try { localStorage.setItem('empty-road-car-v1', JSON.stringify({ x: car.x, z: car.z, ang: car.ang, fuel: car.fuel, hp: car.hp, zone: car.zone, cans: car.cans })); } catch (e) { } }
 function saveAmmo() { try { localStorage.setItem('empty-road-ammo-v1', JSON.stringify(ammo)); } catch (e) { } }
 function saveInv() { clearTimeout(invTm); invTm = setTimeout(() => { try { localStorage.setItem('empty-road-inv-v1', JSON.stringify(inv)); } catch (e) { } }, 300); }
 const affordable = c => Object.keys(c).every(k => inv[k] >= c[k]);
@@ -663,7 +666,7 @@ function updateSelUI() {
   });
 }
 function updateRes() {
-  $('res').textContent = Object.keys(RES).map(k => RES[k] + ' ' + inv[k]).join(' · ') + ' · Патроны ' + ammo; $('bFire').firstChild.nextSibling.textContent = ammo;
+  $('res').textContent = Object.keys(RES).map(k => RES[k] + ' ' + inv[k]).join(' · ') + ' · Патроны ' + ammo + ' · Канистры ' + car.cans; $('bFire').firstChild.nextSibling.textContent = ammo;
   if (build.on && build.mode === 'play') buildSide();
 }
 function toastSmall(t) { banner(t, 1800, true); }
@@ -784,8 +787,8 @@ function setBuild(mode) {
   updateSelUI();
 }
 document.querySelectorAll('#sel .pb').forEach(b => b.addEventListener('click', () => selAct(b.dataset.a)));
-$('bBuild').addEventListener('click', () => { if (playing) setBuild(build.on && build.mode === 'play' ? null : 'play'); });
-$('bEdit').addEventListener('click', () => { if (playing) setBuild(build.on && build.mode === 'dev' ? null : 'dev'); });
+$('bBuild').addEventListener('click', () => { if (playing && !car.in) setBuild(build.on && build.mode === 'play' ? null : 'play'); });
+$('bEdit').addEventListener('click', () => { if (playing && !car.in) setBuild(build.on && build.mode === 'dev' ? null : 'dev'); });
 updateRes();
 
 /* data dialog: copy / paste the zone as text */
@@ -831,6 +834,7 @@ function changeZone(dir) {
   setTimeout(() => {
     loadZone(zoneIdx + dir);
     P.z = dir > 0 ? S / 2 - 6 : -S / 2 + 6; P.x = roadX(P.z);
+    if (car.in) { car.zone = zoneIdx; car.x = P.x; car.z = P.z; saveCar(); }
     cam.x = P.x; cam.z = P.z;
     fade.classList.remove('on');
     setTimeout(() => { transitioning = false; banner(zone.name, 2600); }, 500);
@@ -892,6 +896,7 @@ function hurtPlayer(d) {
   if (P.hp <= 0) { P.dead = true; firing = false; st.move.id = -1; st.aim.id = -1; $('dead').hidden = false; }
 }
 function respawn() {
+  if (car.in) { car.v = 0; leaveCar(); }
   P.hp = 100; P.dead = false; clearEnemies(); P.z = S / 2 - 8; P.x = roadX(P.z); cam.x = P.x; cam.z = P.z; spawnT = 10; $('dead').hidden = true; updHP();
 }
 function killE(e) {
@@ -900,6 +905,7 @@ function killE(e) {
   if (Math.random() < .45) { const n = 1 + (Math.random() * 3 | 0); inv.t += n; got.push('+' + n + ' Брезент'); }
   if (Math.random() < .3) { const n = 1 + (Math.random() * 2 | 0); inv.m += n; got.push('+' + n + ' Металл'); }
   if (Math.random() < .3) { const n = 2 + (Math.random() * 3 | 0); inv.w += n; got.push('+' + n + ' Доски'); }
+  if (Math.random() < .12) { car.cans++; got.push('+1 канистра'); saveCar(); }
   if (got.length) toastSmall(got.join(' · ')); saveInv(); saveAmmo(); updateRes();
 }
 function growl() {
@@ -910,7 +916,7 @@ function updEnemies(dt) {
   const cap = nightAmt > .35 ? Math.ceil(nightAmt * 3) + Math.min(3, Math.floor(Math.abs(zoneIdx) / 2)) : 0;
   spawnT -= dt;
   if (spawnT <= 0) { spawnT = 2.5 + Math.random() * 2; let live = 0; for (const e of enemies) if (!e.dying) live++; if (live < cap && !transitioning && !P.dead) trySpawn(); }
-  const sense = 15 + (P.light ? 7 : 0) + (P.speed > 5 ? 6 : 0);
+  const sense = 15 + (P.light ? 7 : 0) + (P.speed > 5 ? 6 : 0) + (car.in ? 8 + Math.abs(car.v) * 1.5 : 0);
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i], dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx, dz);
     if (e.dying) { e.dying += dt; e.g.rotation.x = Math.min(1.5, e.dying * 6); e.g.position.y = -Math.min(.5, e.dying * .5); if (e.dying > 1.2) removeEnemy(i); continue; }
@@ -928,7 +934,7 @@ function updEnemies(dt) {
     if (sp && e.slide <= 0 && Math.hypot(e.x - ox, e.z - oz) < sp * dt * .4) { e.slide = .7; e.sd = Math.random() < .5 ? -1 : 1; }
     e.ang += clamp(angDiff(mv, e.ang), -dt * 9, dt * 9);
     e.cd = Math.max(0, e.cd - dt);
-    if (e.chase && dist < EN.reach && !P.dead && e.cd <= 0) { e.cd = EN.cd; hurtPlayer(EN.dmg - 2 + Math.random() * 4); }
+    if (e.chase && !P.dead && e.cd <= 0) { if (car.in) { if (Math.hypot(e.x - car.x, e.z - car.z) < 2.8) { e.cd = EN.cd; carHit(4); burst(.25, .1, 600, 150); } } else if (dist < EN.reach) { e.cd = EN.cd; hurtPlayer(EN.dmg - 2 + Math.random() * 4); } }
     e.ph += sp * dt * 2.2; const lk = Math.min(1, sp / 2) * .8;
     for (let k = 0; k < 4; k++) e.lg[k].rotation.z = Math.sin(e.ph + (k === 1 || k === 2 ? Math.PI : 0)) * lk;
     e.flash = Math.max(0, e.flash - dt); const fl = e.flash > 0; if (fl !== e.fl) { e.fl = fl; e.body.material = fl ? eM.flash : eM.body; }
@@ -955,11 +961,11 @@ function combatTick(dt) {
   hurtT = Math.max(0, hurtT - dt); $('hurt').style.opacity = Math.min(1, hurtT * 1.3);
   if (tracerT > 0) { tracerT -= dt; tracer.material.opacity = Math.max(0, tracerT / .09); if (tracerT <= 0) tracer.visible = false; }
   if (flashT > 0) { flashT -= dt; mflash.material.opacity = Math.max(0, flashT / .06); } else mflash.material.opacity = 0;
-  $('bFire').hidden = build.on || P.dead; if (build.on) return;
+  $('bFire').hidden = build.on || P.dead || car.in; if (build.on) return;
   lastHurt += dt; if (lastHurt > 10 && P.hp < 100 && !P.dead) { P.hp = Math.min(100, P.hp + dt * 1.5); updHP(); }
   updEnemies(dt);
   fireCd = Math.max(0, fireCd - dt); noTgT = Math.max(0, noTgT - dt);
-  if ((firing || keys.Space) && !P.dead && !transitioning) {
+  if ((firing || keys.Space) && !P.dead && !transitioning && !car.in) {
     const t = findTarget();
     if (!t) { if (noTgT <= 0) { noTgT = 1.2; toastSmall('Нет целей'); } }
     else if (ammo <= 0) { if (noTgT <= 0) { noTgT = 1.2; toastSmall('Патроны кончились'); } }
@@ -971,6 +977,103 @@ bf.addEventListener('pointerdown', e => { e.preventDefault(); firing = true; try
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) bf.addEventListener(ev, () => { firing = false; });
 bf.addEventListener('contextmenu', e => e.preventDefault());
 $('bRespawn').addEventListener('click', respawn);
+
+/* ---------- car: driving, fuel, damage, shelter ---------- */
+const carG = new THREE.Group(); scene.add(carG); carG.visible = false;
+const cm = { body: new THREE.MeshLambertMaterial({ color: 0x4d5a3f }), glass: new THREE.MeshLambertMaterial({ color: 0x0d1218 }), tail: new THREE.MeshBasicMaterial({ color: 0xaa1510 }), head: new THREE.MeshBasicMaterial({ color: 0xfff2cc }) };
+const cwheels = [], cfront = [];
+(function () {
+  box(carG, cm.body, 0, .72, 0, 4.2, .7, 1.9); box(carG, cm.body, -.35, 1.3, 0, 2.1, .62, 1.7); box(carG, cm.glass, -.3, 1.34, 0, 2.14, .4, 1.74, 0, false);
+  box(carG, M.dark, 2.1, .5, 0, .16, .3, 1.96); box(carG, M.dark, -2.1, .5, 0, .16, .3, 1.96);
+  for (const z of [-.6, .6]) box(carG, cm.head, 2.12, .82, z, .06, .16, .36, 0, false);
+  for (const z of [-.65, .65]) box(carG, cm.tail, -2.12, .82, z, .06, .16, .4, 0, false);
+  for (const wx of [1.3, -1.3]) for (const wz of [-.95, .95]) { const grp = new THREE.Group(); grp.position.set(wx, .38, wz); const w = new THREE.Mesh(G.wheel, M.dark); w.castShadow = true; grp.add(w); carG.add(grp); cwheels.push(w); if (wx > 0) cfront.push(grp); }
+})();
+const carHL = [-.6, .6].map(z => glowSprite(carG, 2.4, .85, z, 2.8, 0xfff0c0)), carTL = [-.65, .65].map(z => glowSprite(carG, -2.3, .85, z, 1.7, 0xff2010));
+let eng = null, crashT = 0, carSaveT = 0, fuelWarn = 0, carUiKey = '';
+function engineOn() {
+  if (!AC || eng) return;
+  try { const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .0001; o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start(); eng = { o, o2, g }; } catch (e) { }
+}
+function engineOff() { if (eng) { try { const t = AC.currentTime; eng.g.gain.setTargetAtTime(.0001, t, .05); eng.o.stop(t + .4); eng.o2.stop(t + .4); } catch (e) { } eng = null; } }
+function carColliders() {
+  car.col = null; if (car.in || car.zone !== zoneIdx) return;
+  const c = Math.cos(car.ang), s = Math.sin(car.ang); car.col = [addCircle(car.x + c * 1.2, car.z + s * 1.2, 1.1), addCircle(car.x - c * 1.2, car.z - s * 1.2, 1.1)];
+}
+function carDefault() { car.zone = zoneIdx; car.z = S / 2 - 9.5; car.x = roadX(car.z) + 3.5; car.ang = -Math.PI / 2; car.placed = true; }
+function enterCar() {
+  if (car.in || car.broken || build.on) return;
+  car.in = true; car.v = 0; if (car.col) for (const c of car.col) { c.x = c.z = 1e6; c.r = 0; }
+  playerG.visible = false; firing = false; st.aim.id = -1; P.x = car.x; P.z = car.z; P.aim = car.ang; engineOn(); saveCar();
+}
+function leaveCar() {
+  if (!car.in) return;
+  if (Math.abs(car.v) > 3) { toastSmall('Остановитесь, чтобы выйти'); return; }
+  car.in = false; car.v = 0; engineOff(); playerG.visible = true;
+  const c = Math.cos(car.ang), s = Math.sin(car.ang); let best = null;
+  for (const side of [-1, 1, 0]) { const x = side ? car.x - s * side * 2.3 : car.x - c * 3.2, z = side ? car.z + c * side * 2.3 : car.z - s * 3.2; if (!nearCircle(x, z, .6)) { best = [x, z]; break; } }
+  if (!best) best = [car.x - s * 2.3, car.z + c * 2.3];
+  P.x = best[0]; P.z = best[1]; rebuildNow(); saveCar();
+}
+function breakCar() { car.broken = true; car.hp = 0; if (car.in) { car.v = 0; leaveCar(); } toastSmall('Машина сломана. Нужен металл на ремонт'); }
+function carHit(d) { car.hp = Math.max(0, car.hp - d); if (car.hp <= 0 && !car.broken) breakCar(); }
+function carFix() {
+  const near = car.in || (car.zone === zoneIdx && Math.hypot(P.x - car.x, P.z - car.z) < 5);
+  if (!near || Math.abs(car.v) > .5) return;
+  if (car.fuel <= 70 && car.cans > 0) { car.cans--; car.fuel = Math.min(100, car.fuel + 35); toastSmall('Заправлено'); }
+  else if (car.hp < 100 && inv.m >= 3) { inv.m -= 3; car.hp = Math.min(100, car.hp + 35); car.broken = false; saveInv(); toastSmall('Машина отремонтирована'); }
+  saveCar(); updateRes();
+}
+function carTick(dt, ix, iz, mag) {
+  const here = car.zone === zoneIdx || car.in;
+  carG.visible = here;
+  if (car.in && !transitioning && !P.dead) {
+    let thr = 0, str = 0;
+    if (st.move.id !== -1) { thr = clamp(-iz * mag * 1.25, -1, 1); str = clamp(ix * mag * 1.25, -1, 1); }
+    else { thr = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0); str = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0); }
+    if (car.fuel <= 0 || car.broken) { if (thr > 0) thr = 0; if (car.fuel <= 0) { fuelWarn -= dt; if (fuelWarn <= 0) { fuelWarn = 4; toastSmall('Топливо кончилось'); } } }
+    const onRoad = Math.abs(car.x - roadX(clamp(car.z, -S / 2, S / 2))) < 4.6, vmax = onRoad ? 20 : 10;
+    const tgt = thr > 0 ? thr * vmax : thr < 0 ? thr * 5 : 0;
+    const rate = thr === 0 ? (onRoad ? 4 : 7) : (Math.sign(tgt) !== Math.sign(car.v) && Math.abs(car.v) > .3 ? 18 : 7);
+    car.v += clamp(tgt - car.v, -rate * dt, rate * dt);
+    car.braking = thr !== 0 && Math.sign(thr) !== Math.sign(car.v) && Math.abs(car.v) > 1;
+    const sa = str * .62 / (1 + Math.abs(car.v) * .06); car.steer = lerp(car.steer, sa, Math.min(1, dt * 8));
+    car.ang += car.v / 2.6 * Math.tan(car.steer) * dt;
+    car.x += Math.cos(car.ang) * car.v * dt; car.z += Math.sin(car.ang) * car.v * dt;
+    // collisions with the world (three circles along the body)
+    crashT = Math.max(0, crashT - dt); let hit = 0;
+    for (const d of [1.5, 0, -1.5]) { const o = { x: car.x + Math.cos(car.ang) * d, z: car.z + Math.sin(car.ang) * d }, px = o.x, pz = o.z; resolve(o, 1.0); const dx = o.x - px, dz = o.z - pz; car.x += dx; car.z += dz; hit = Math.max(hit, Math.hypot(dx, dz)); }
+    if (hit > .02) { if (Math.abs(car.v) > 2.5 && crashT <= 0) { const dmg = (Math.abs(car.v) - 2) * 2.4; crashT = .35; car.v *= -.25; burst(.5, .25, 500, 80); carHit(dmg); } else car.v *= 1 - Math.min(1, 3 * dt); }
+    // run over monsters
+    if (Math.abs(car.v) > 5) for (const e of enemies) {
+      if (e.dying) continue; if (Math.hypot(e.x - car.x, e.z - car.z) < 2) { e.hp -= Math.abs(car.v) * 10; e.flash = .1; e.aggro = true; car.v *= .94; carHit(1.5); burst(.3, .12, 700, 150); if (e.hp <= 0) killE(e); }
+    }
+    car.fuel = Math.max(0, car.fuel - dt * (.02 + Math.abs(car.v) * .03 + (thr > 0 ? .05 : 0)));
+    P.x = car.x; P.z = car.z; P.aim = car.ang;
+    if (eng) { const t = AC.currentTime, k = Math.abs(car.v) / 20, on = car.fuel > 0 && !car.broken; eng.o.frequency.setTargetAtTime(36 + k * 80 + Math.max(0, thr) * 12, t, .1); eng.o2.frequency.setTargetAtTime((36 + k * 80) * .5, t, .1); eng.g.gain.setTargetAtTime(on ? .045 + .06 * k : .0001, t, .1); }
+    carSaveT -= dt; if (carSaveT <= 0) { carSaveT = 3; saveCar(); }
+  } else if (car.in) { car.v *= Math.max(0, 1 - 4 * dt); }
+  if (here) {
+    carG.position.set(car.x, 0, car.z); carG.rotation.y = -car.ang;
+    for (const w of cwheels) w.rotation.z -= car.v * dt / .38;
+    for (const g of cfront) g.rotation.y = -car.steer;
+    const hl = (P.light && car.in ? 1 : 0) * nightAmt * .9; for (const s of carHL) s.material.opacity = hl; for (const s of carTL) s.material.opacity = car.in ? .25 + (car.braking ? .6 : 0) : .1 * nightAmt;
+  }
+  // buttons and hud
+  const near = !car.in && car.zone === zoneIdx && Math.hypot(P.x - car.x, P.z - car.z) < 4.6 && !build.on && !P.dead;
+  const canFix = (near || (car.in && Math.abs(car.v) < .5)) && ((car.fuel <= 70 && car.cans > 0) || (car.hp < 100 && inv.m >= 3));
+  const fixLabel = car.fuel <= 70 && car.cans > 0 ? 'ЗАПРАВИТЬ' : 'ЧИНИТЬ −3 МЕТАЛЛ';
+  const key = [near, car.in, canFix, fixLabel, car.broken, build.on].join();
+  if (key !== carUiKey) {
+    carUiKey = key; const u = $('bUse'); u.hidden = !(near && !car.broken) && !car.in; u.textContent = car.in ? 'ВЫЙТИ' : 'СЕСТЬ'; u.classList.toggle('drv', car.in);
+    const f = $('bFix'); f.hidden = !canFix; f.textContent = fixLabel; f.classList.toggle('drv', car.in); $('carhud').hidden = !car.in;
+  }
+  if (car.in) { $('chS').textContent = Math.round(Math.abs(car.v) * 3.6); $('chF').style.width = car.fuel + '%'; $('chF').style.background = car.fuel < 20 ? '#ff5a4a' : '#ffb347'; $('chH').style.width = car.hp + '%'; $('chH').style.background = car.hp < 30 ? '#ff5a4a' : '#7fd58a'; }
+}
+$('bUse').addEventListener('click', () => { if (!playing) return; car.in ? leaveCar() : enterCar(); });
+$('bFix').addEventListener('click', () => { if (playing) carFix(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveCar(); });
+window.addEventListener('pagehide', saveCar);
 
 /* ---------- loop ---------- */
 const cam = { x: 0, z: 0 };
@@ -989,10 +1092,12 @@ function update(dt) {
   const sm = st.move;
   if (sm.id !== -1) { const vx = sm.x - sm.ox, vy = sm.y - sm.oy, l = Math.hypot(vx, vy), m = Math.min(1, l / STICK_R); if (m > .12) { ix = vx / l; iz = vy / l; mag = m; run = m > .95; } }
   if (transitioning || P.dead) mag = 0;
-  const speed = mag ? (run ? 6.6 : 3.6 * (mag >= .95 ? 1 : .35 + .65 * mag / .95)) : 0;
+  const driving = car.in && !transitioning;
+  const speed = driving ? 0 : mag ? (run ? 6.6 : 3.6 * (mag >= .95 ? 1 : .35 + .65 * mag / .95)) : 0;
   P.speed = lerp(P.speed, speed, Math.min(1, dt * 10));
-  if (mag) { P.x += ix * speed * dt; P.z += iz * speed * dt; }
-  resolve(P, .45);
+  if (mag && !driving) { P.x += ix * speed * dt; P.z += iz * speed * dt; }
+  carTick(dt, ix, iz, mag);
+  if (!car.in) resolve(P, .45);
   const rx = roadX(clamp(P.z, -S / 2, S / 2)), inGate = Math.abs(P.x - rx) < 5.5;
   P.x = clamp(P.x, -S / 2 + 2, S / 2 - 2);
   if (!inGate) P.z = clamp(P.z, -S / 2 + 2, S / 2 - 2);
@@ -1008,7 +1113,7 @@ function update(dt) {
   }
   if (!have && mag) aimT = Math.atan2(iz, ix);
   P.aim += clamp(angDiff(aimT, P.aim), -dt * 12, dt * 12);
-  combatTick(dt);
+  combatTick(dt); if (car.in) P.aim = car.ang; playerG.visible = !car.in;
 
   // model + animation
   P.ph += P.speed * dt * 2.2;
@@ -1021,7 +1126,7 @@ function update(dt) {
 
   // flashlight
   const dx = Math.cos(P.aim), dz = Math.sin(P.aim);
-  torch.visible = P.light; torch.position.set(P.x + dx * .8, 1.38, P.z + dz * .8); torch.target.position.set(P.x + dx * 12, 0, P.z + dz * 12); torch.target.updateMatrixWorld();
+  torch.visible = P.light; torch.position.set(P.x + dx * (car.in ? 2.7 : .8), car.in ? .9 : 1.38, P.z + dz * (car.in ? 2.7 : .8)); torch.target.position.set(P.x + dx * 12, 0, P.z + dz * 12); torch.target.updateMatrixWorld();
   coneMesh.visible = P.light; coneMesh.position.copy(torch.position); coneMesh.rotation.set(0, -P.aim, -.12);
 
   // sun/moon follow the player so the shadow map stays sharp
@@ -1040,8 +1145,8 @@ function update(dt) {
   // camera: pitched view that widens on narrow screens
   const asp = W / H, vf = camera.fov * Math.PI / 180, wantW = 14;
   camBlend = lerp(camBlend, build.on && build.mode === 'play' ? 1 : 0, Math.min(1, dt * 3));
-  const dist = clamp(wantW / (2 * Math.tan(vf / 2) * asp), 13, 34) * lerp(1, 1.3, camBlend), pitch = lerp(55, 68, camBlend) * Math.PI / 180;
-  const lookX = P.x + dx * 2.5, lookZ = P.z + dz * 2.5;
+  const cspd = car.in ? Math.abs(car.v) : 0, dist = clamp(wantW / (2 * Math.tan(vf / 2) * asp), 13, 34) * lerp(1, 1.3, camBlend) * (1 + .5 * Math.min(1, cspd / 20)), pitch = lerp(55, 68, camBlend) * Math.PI / 180;
+  const la = 2.5 + cspd * .35, lookX = P.x + dx * la, lookZ = P.z + dz * la;
   cam.x = lerp(cam.x, lookX, Math.min(1, dt * 5)); cam.z = lerp(cam.z, lookZ, Math.min(1, dt * 5));
   camera.position.set(cam.x, Math.sin(pitch) * dist, cam.z + Math.cos(pitch) * dist);
   camera.lookAt(cam.x, 0, cam.z);
@@ -1078,13 +1183,13 @@ function frame(now) {
 
 /* ---------- start ---------- */
 newPlayer(0, S / 2 - 8);
-loadZone(0);
-P.x = roadX(P.z); cam.x = P.x; cam.z = P.z;
+loadZone(car.placed ? car.zone : 0);
+if (!car.placed) { carDefault(); saveCar(); rebuildNow(); P.z = S / 2 - 8; P.x = roadX(P.z); } else { P.x = car.x - Math.sin(car.ang) * 3.2; P.z = car.z + Math.cos(car.ang) * 3.2; } cam.x = P.x; cam.z = P.z;
 applyTime(hour);
 $('go').addEventListener('click', () => {
   initAudio(); goFullscreen(); $('scr').hidden = true; $('hud').hidden = false; playing = true;
   banner(zone.name, 2600);
 });
-window.__g = { enemies, mkEnemy, hurt: hurtPlayer, setFiring(v) { firing = v; }, get ammo() { return ammo; }, get inv() { return inv; }, get build() { return build; }, get P() { return P; }, setTime(h) { hour = h; }, get zoneIdx() { return zoneIdx; }, get S() { return S; }, keys, build, start() { $('go').click(); }, setBuild, selAct, addObj(t, x, z) { zoneD.objs.push(makeObj(t, x, z)); build.sel = zoneD.objs.length - 1; touchEdit(); rebuildNow(); }, get objs() { return zoneD.objs; }, get lamps() { return zone.dyn.lamps; }, project(x, z) { const v = new THREE.Vector3(x, 0, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, plots() { return zoneD.objs.filter(o => o.t === 'plot'); }, plotAt, roadX: z => roadX(z) };
+window.__g = { car, enterCar, leaveCar, carFix, enemies, mkEnemy, hurt: hurtPlayer, setFiring(v) { firing = v; }, get ammo() { return ammo; }, get inv() { return inv; }, get build() { return build; }, get P() { return P; }, setTime(h) { hour = h; }, get zoneIdx() { return zoneIdx; }, get S() { return S; }, keys, build, start() { $('go').click(); }, setBuild, selAct, addObj(t, x, z) { zoneD.objs.push(makeObj(t, x, z)); build.sel = zoneD.objs.length - 1; touchEdit(); rebuildNow(); }, get objs() { return zoneD.objs; }, get lamps() { return zone.dyn.lamps; }, project(x, z) { const v = new THREE.Vector3(x, 0, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, plots() { return zoneD.objs.filter(o => o.t === 'plot'); }, plotAt, roadX: z => roadX(z) };
 requestAnimationFrame(frame);
 })();

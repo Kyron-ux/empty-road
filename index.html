@@ -103,6 +103,17 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 #dead h2 { margin: 0; font-size: 40px; letter-spacing: .1em; text-transform: uppercase; color: #ff7a66; }
 #dead p { margin: 0; color: var(--ink); font-size: 18px; }
 #bRespawn { font: 700 20px var(--font); letter-spacing: .1em; color: #1a1006; background: var(--amber); border: 0; padding: 14px 28px; border-radius: 2px; }
+
+#bUse, #bFix { position: absolute; border-radius: 40px; border: 2px solid rgba(255, 179, 71, .75); background: rgba(70, 45, 10, .6); color: #ffe2b0; font: 700 18px var(--font); letter-spacing: .08em; padding: 0 18px; height: 60px; pointer-events: auto; touch-action: manipulation; }
+#bUse { right: 140px; bottom: 50px; }
+#bUse.drv { right: max(28px, env(safe-area-inset-right, 0px)); bottom: 34px; height: 76px; padding: 0 26px; }
+#bFix { right: max(28px, env(safe-area-inset-right, 0px)); bottom: 150px; height: 48px; font-size: 15px; }
+#bFix.drv { bottom: 124px; }
+#carhud { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; display: grid; grid-template-columns: auto auto 90px auto 90px auto; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 6px 16px; }
+#carhud b { font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
+#carhud small, #carhud span { font-size: 12px; letter-spacing: .1em; color: var(--dim); font-weight: 600; }
+#carhud .cb { height: 8px; background: rgba(0,0,0,.5); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+#carhud .cb i { display: block; height: 100%; width: 100%; background: #ffb347; }
 @media (prefers-reduced-motion: reduce) { #fade, #banner { transition: none; } }
 </style>
 </head>
@@ -124,6 +135,9 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   </div>
   <div id="banner"></div>
   <div id="hurt"></div>
+  <div id="carhud" hidden><b id="chS">0</b><small>КМ/Ч</small><div class="cb"><i id="chF"></i></div><span>ТОПЛИВО</span><div class="cb"><i id="chH"></i></div><span>МАШИНА</span></div>
+  <button id="bUse" type="button" hidden>СЕСТЬ</button>
+  <button id="bFix" type="button" hidden>ЗАПРАВИТЬ</button>
   <button id="bFire" type="button" aria-label="Огонь, автонаведение"><b>ОГОНЬ</b><span>24</span></button>
   <div id="bp" hidden>
     <div id="sel" hidden><span id="selT"></span><button class="pb" type="button" data-a="rl" aria-label="Повернуть влево">⟲</button><button class="pb" type="button" data-a="rr" aria-label="Повернуть вправо">⟳</button><button class="pb" type="button" data-a="road">ПО ДОРОГЕ</button><button class="pb" type="button" data-a="up">УЛУЧШИТЬ</button><button class="pb" type="button" data-a="big">БОЛЬШЕ</button><button class="pb" type="button" data-a="small">МЕНЬШЕ</button><button class="pb dng" type="button" data-a="del">УДАЛИТЬ</button></div>
@@ -149,6 +163,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
     <ul class="keys">
       <li><b>Телефон:</b> лучше горизонтально. Левая половина экрана ведёт персонажа, до края бежит. Правая половина направляет фонарь. Красная кнопка «Огонь» справа внизу: пистолет сам наводится на ближайшего монстра.</li>
       <li><b>Компьютер:</b> WASD идти, Shift бежать, мышь свет, F фонарь, пробел огонь (автонаведение).</li>
+      <li><b>Машина:</b> подойдите к ней и нажмите «Сесть». Левой половиной экрана: вверх газ, вниз тормоз и задний ход, вбок руль. На дороге она едет быстрее, чем по траве. Следите за топливом, мотор шумит и привлекает монстров. Внутри машины монстры не достают вас, но грызут машину. Канистры падают с монстров, ремонт стоит металл.</li>
       <li><b>+3 Ч</b> перематывает время, чтобы посмотреть закат и ночь.</li>
       <li><b>Строить</b> открывает оранжевый участок с сеткой: пол кладётся клетками, стены встают на края клеток, есть окна, двери, мебель и три уровня улучшений. <b>Редактор</b> ставит что угодно где угодно.</li>
     </ul>
