@@ -114,6 +114,26 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 #carhud small, #carhud span { font-size: 12px; letter-spacing: .1em; color: var(--dim); font-weight: 600; }
 #carhud .cb { height: 8px; background: rgba(0,0,0,.5); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 #carhud .cb i { display: block; height: 100%; width: 100%; background: #ffb347; }
+
+#set { position: fixed; inset: 0; display: grid; place-items: start center; padding: 14px max(16px, env(safe-area-inset-left, 0px)); background: rgba(3, 5, 9, .92); overflow-y: auto; z-index: 6; }
+#set .card { display: grid; gap: 12px; width: min(560px, 100%); }
+#set h2 { margin: 0; font-size: 28px; letter-spacing: .06em; text-transform: uppercase; }
+#set .srow { display: grid; gap: 6px; }
+#set label { font-size: 15px; letter-spacing: .06em; color: var(--dim); font-weight: 600; }
+#set label b { color: var(--amber); }
+#set .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+#set p { margin: 0; font-size: 14px; color: var(--dim); }
+#set input[type=range] { width: 100%; accent-color: var(--amber); }
+#ped { position: absolute; inset: 0; pointer-events: none; }
+.pd { position: absolute; width: 96px; height: 96px; border-radius: 22px; border: 2px solid rgba(170, 195, 255, .45); background: rgba(8, 14, 26, .5); color: var(--ink); font: 700 34px var(--font); pointer-events: auto; touch-action: none; display: grid; place-content: center; text-align: center; -webkit-tap-highlight-color: transparent; }
+.pd small { font-size: 13px; letter-spacing: .08em; display: block; }
+.pd.on { background: rgba(255, 179, 71, .35); border-color: rgba(255, 179, 71, .8); }
+#pGas { left: max(28px, env(safe-area-inset-left, 0px)); bottom: 130px; }
+#pBrk { left: max(28px, env(safe-area-inset-left, 0px)); bottom: 24px; }
+#pR { right: max(28px, env(safe-area-inset-right, 0px)); bottom: 24px; }
+#pL { right: calc(max(28px, env(safe-area-inset-right, 0px)) + 112px); bottom: 24px; }
+#hud.pedmode #bUse.drv { bottom: 140px; height: 60px; }
+#hud.pedmode #bFix.drv { bottom: 212px; }
 @media (prefers-reduced-motion: reduce) { #fade, #banner { transition: none; } }
 </style>
 </head>
@@ -130,12 +150,12 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
     <button class="ib" id="bData" type="button" hidden aria-label="Данные карты">ДАННЫЕ</button>
     <button class="ib on" id="bLight" type="button" aria-label="Фонарь">ФОНАРЬ</button>
     <button class="ib" id="bTime" type="button" aria-label="Перемотать время на три часа">+3 Ч</button>
-    <button class="ib" id="bSnd" type="button" aria-label="Звук">♪</button>
-    <button class="ib" id="bFs" type="button" aria-label="Полный экран">⛶</button>
+    <button class="ib" id="bSet" type="button" aria-label="Настройки">⚙</button>
   </div>
   <div id="banner"></div>
   <div id="hurt"></div>
   <div id="carhud" hidden><b id="chS">0</b><small>КМ/Ч</small><div class="cb"><i id="chF"></i></div><span>ТОПЛИВО</span><div class="cb"><i id="chH"></i></div><span>МАШИНА</span></div>
+  <div id="ped" hidden><button class="pd" id="pGas" type="button">▲<small>ГАЗ</small></button><button class="pd" id="pBrk" type="button">▼<small>ТОРМОЗ</small></button><button class="pd" id="pL" type="button">◀</button><button class="pd" id="pR" type="button">▶</button></div>
   <button id="bUse" type="button" hidden>СЕСТЬ</button>
   <button id="bFix" type="button" hidden>ЗАПРАВИТЬ</button>
   <button id="bFire" type="button" aria-label="Огонь, автонаведение"><b>ОГОНЬ</b><span>24</span></button>
@@ -148,6 +168,20 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
   <div id="perf"></div>
 </div>
 <div id="dead" hidden><div class="card"><h2>Вы погибли</h2><p>Монстры достались ночи. Вы очнётесь у входа в локацию, постройки и запасы сохранились.</p><button id="bRespawn" type="button">ВОЗРОДИТЬСЯ</button></div></div>
+<div id="set" hidden>
+  <div class="card">
+    <h2>Настройки</h2>
+    <div class="srow"><label>Управление машиной</label><div class="seg" data-k="drive"><button class="pb" type="button" data-v="split">ДВА СТИКА</button><button class="pb" type="button" data-v="btn">КНОПКИ</button><button class="pb" type="button" data-v="one">ОДИН СТИК</button></div><p id="driveHint"></p></div>
+    <div class="srow"><label>Чувствительность руля <b id="sensV">1.0</b></label><input type="range" id="sens" min="0.4" max="1.6" step="0.1" aria-label="Чувствительность руля"></div>
+    <div class="srow"><label>Звук</label><div class="seg" data-k="sound"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
+    <div class="srow"><label>Часы и название места</label><div class="seg" data-k="hudClock"><button class="pb" type="button" data-v="1">ПОКАЗАТЬ</button><button class="pb" type="button" data-v="0">СКРЫТЬ</button></div></div>
+    <div class="srow"><label>Ресурсы и патроны</label><div class="seg" data-k="hudRes"><button class="pb" type="button" data-v="1">ПОКАЗАТЬ</button><button class="pb" type="button" data-v="0">СКРЫТЬ</button></div></div>
+    <div class="srow"><label>Тени днём</label><div class="seg" data-k="shDay"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
+    <div class="srow"><label>Тени от фонаря</label><div class="seg" data-k="shTorch"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
+    <div class="srow"><label>Режим разработчика: РЕДАКТОР, +3 Ч, FPS</label><div class="seg" data-k="dev"><button class="pb" type="button" data-v="1">ВКЛ</button><button class="pb" type="button" data-v="0">ВЫКЛ</button></div></div>
+    <div class="row"><button class="pb" id="sClose" type="button">ЗАКРЫТЬ</button></div>
+  </div>
+</div>
 <div id="dlg" hidden>
   <div class="card">
     <h2>Данные карты</h2>
@@ -159,7 +193,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 <div id="scr">
   <div class="card">
     <h1>Пустая <span>дорога</span></h1>
-    <p>Прототип. Одна дорога через лес, день сменяется ночью, в руках фонарь. Дойдите до края локации по дороге: загрузится следующая. Назад тоже можно.</p>
+    <p>Прототип. Настройки (шестерёнка справа вверху): управление машиной, что показывать на экране, тени. Одна дорога через лес, день сменяется ночью, в руках фонарь. Дойдите до края локации по дороге: загрузится следующая. Назад тоже можно.</p>
     <ul class="keys">
       <li><b>Телефон:</b> лучше горизонтально. Левая половина экрана ведёт персонажа, до края бежит. Правая половина направляет фонарь. Красная кнопка «Огонь» справа внизу: пистолет сам наводится на ближайшего монстра.</li>
       <li><b>Компьютер:</b> WASD идти, Shift бежать, мышь свет, F фонарь, пробел огонь (автонаведение).</li>

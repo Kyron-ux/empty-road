@@ -114,6 +114,7 @@ function applyTime(h) {
   coneMat.opacity = (P && P.light ? 1 : 0) * lerp(.085, .0, dayAmt);
   torch.intensity = P && P.light ? lerp(7, 2.5, dayAmt) : 0;
   renderer.toneMappingExposure = lerp(1.35, 1.0, dayAmt);
+  if (settings.shDay && !sun.castShadow && elev > .1) sun.castShadow = true; else if (sun.castShadow && (elev < .04 || !settings.shDay)) sun.castShadow = false;
 }
 const sunDir = new THREE.Vector3(0, 1, 0);
 const phaseName = h => h < 5 || h >= 21 ? 'Ночь' : h < 7 ? 'Рассвет' : h < 17 ? 'День' : h < 20 ? 'Вечер' : 'Сумерки';
@@ -520,7 +521,6 @@ canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointerca
 function toggleLight() { P.light = !P.light; $('bLight').classList.toggle('on', P.light); }
 $('bLight').addEventListener('click', () => { if (playing) toggleLight(); });
 $('bTime').addEventListener('click', () => { hour = (hour + 3) % 24; });
-$('bSnd').addEventListener('click', () => { muted = !muted; if (master) master.gain.value = muted ? 0 : .8; $('bSnd').style.opacity = muted ? .4 : 1; });
 
 /* ---------- build mode ----------
    play: grid building on plots, like a sandbox base (floor, walls on cell edges, furniture, upgrades, materials)
@@ -540,6 +540,9 @@ let ammo = 24; try { const a = JSON.parse(localStorage.getItem('empty-road-ammo-
 const car = { x: 0, z: 0, ang: -Math.PI / 2, v: 0, steer: 0, fuel: 70, hp: 100, zone: 0, in: false, cans: 1, broken: false, placed: false, col: null, braking: false };
 try { const c = JSON.parse(localStorage.getItem('empty-road-car-v1')); if (c && [c.x, c.z, c.ang, c.fuel, c.hp, c.zone, c.cans].every(Number.isFinite)) Object.assign(car, { x: c.x, z: c.z, ang: c.ang, fuel: clamp(c.fuel, 0, 100), hp: clamp(c.hp, 0, 100), zone: c.zone, cans: clamp(c.cans, 0, 99), broken: c.hp <= 0, placed: true }); } catch (e) { }
 function saveCar() { try { localStorage.setItem('empty-road-car-v1', JSON.stringify({ x: car.x, z: car.z, ang: car.ang, fuel: car.fuel, hp: car.hp, zone: car.zone, cans: car.cans })); } catch (e) { } }
+const SETK = 'empty-road-settings-v1';
+const settings = { drive: 'split', sens: 1, dev: false, hudClock: true, hudRes: true, sound: true, shDay: true, shTorch: true };
+try { const o = JSON.parse(localStorage.getItem(SETK)); if (o && typeof o === 'object') for (const k in settings) if (k in o && typeof o[k] === typeof settings[k]) settings[k] = o[k]; } catch (e) { }
 function saveAmmo() { try { localStorage.setItem('empty-road-ammo-v1', JSON.stringify(ammo)); } catch (e) { } }
 function saveInv() { clearTimeout(invTm); invTm = setTimeout(() => { try { localStorage.setItem('empty-road-inv-v1', JSON.stringify(inv)); } catch (e) { } }, 300); }
 const affordable = c => Object.keys(c).every(k => inv[k] >= c[k]);
@@ -821,8 +824,6 @@ function goFullscreen() {
     else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
   } catch (e) { }
 }
-$('bFs').addEventListener('click', goFullscreen);
-if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) $('bFs').hidden = true;
 
 
 /* ---------- transitions ---------- */
@@ -1029,15 +1030,21 @@ function carTick(dt, ix, iz, mag) {
   carG.visible = here;
   if (car.in && !transitioning && !P.dead) {
     let thr = 0, str = 0;
-    if (st.move.id !== -1) { thr = clamp(-iz * mag * 1.25, -1, 1); str = clamp(ix * mag * 1.25, -1, 1); }
-    else { thr = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0); str = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0); }
+    const md = settings.drive, anyTouch = st.move.id !== -1 || st.aim.id !== -1;
+    if (md === 'btn') { thr = pedal.gas - pedal.brk; str = pedal.r - pedal.l; }
+    else if (md === 'split' && anyTouch) {
+      if (st.move.id !== -1) { const vy = st.move.y - st.move.oy; if (Math.abs(vy) > 8) thr = clamp(-vy / (STICK_R * .8), -1, 1); }
+      if (st.aim.id !== -1) { const vx = st.aim.x - st.aim.ox; if (Math.abs(vx) > 6) str = clamp(vx / (STICK_R * .8), -1, 1); }
+    }
+    else if (md === 'one' && st.move.id !== -1) { thr = clamp(-iz * mag * 1.25, -1, 1); str = clamp(ix * mag * 1.25, -1, 1); }
+    else if (!anyTouch) { thr = ((keys.KeyW || keys.ArrowUp) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown) ? 1 : 0); str = ((keys.KeyD || keys.ArrowRight) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft) ? 1 : 0); }
     if (car.fuel <= 0 || car.broken) { if (thr > 0) thr = 0; if (car.fuel <= 0) { fuelWarn -= dt; if (fuelWarn <= 0) { fuelWarn = 4; toastSmall('Топливо кончилось'); } } }
     const onRoad = Math.abs(car.x - roadX(clamp(car.z, -S / 2, S / 2))) < 4.6, vmax = onRoad ? 20 : 10;
     const tgt = thr > 0 ? thr * vmax : thr < 0 ? thr * 5 : 0;
     const rate = thr === 0 ? (onRoad ? 4 : 7) : (Math.sign(tgt) !== Math.sign(car.v) && Math.abs(car.v) > .3 ? 18 : 7);
     car.v += clamp(tgt - car.v, -rate * dt, rate * dt);
     car.braking = thr !== 0 && Math.sign(thr) !== Math.sign(car.v) && Math.abs(car.v) > 1;
-    const sa = str * .62 / (1 + Math.abs(car.v) * .06); car.steer = lerp(car.steer, sa, Math.min(1, dt * 8));
+    const sa = str * .5 * settings.sens / (1 + Math.abs(car.v) * .1); car.steer = lerp(car.steer, sa, Math.min(1, dt * 6));
     car.ang += car.v / 2.6 * Math.tan(car.steer) * dt;
     car.x += Math.cos(car.ang) * car.v * dt; car.z += Math.sin(car.ang) * car.v * dt;
     // collisions with the world (three circles along the body)
@@ -1063,10 +1070,10 @@ function carTick(dt, ix, iz, mag) {
   const near = !car.in && car.zone === zoneIdx && Math.hypot(P.x - car.x, P.z - car.z) < 4.6 && !build.on && !P.dead;
   const canFix = (near || (car.in && Math.abs(car.v) < .5)) && ((car.fuel <= 70 && car.cans > 0) || (car.hp < 100 && inv.m >= 3));
   const fixLabel = car.fuel <= 70 && car.cans > 0 ? 'ЗАПРАВИТЬ' : 'ЧИНИТЬ −3 МЕТАЛЛ';
-  const key = [near, car.in, canFix, fixLabel, car.broken, build.on].join();
+  const key = [near, car.in, canFix, fixLabel, car.broken, build.on, settings.drive].join();
   if (key !== carUiKey) {
     carUiKey = key; const u = $('bUse'); u.hidden = !(near && !car.broken) && !car.in; u.textContent = car.in ? 'ВЫЙТИ' : 'СЕСТЬ'; u.classList.toggle('drv', car.in);
-    const f = $('bFix'); f.hidden = !canFix; f.textContent = fixLabel; f.classList.toggle('drv', car.in); $('carhud').hidden = !car.in;
+    const f = $('bFix'); f.hidden = !canFix; f.textContent = fixLabel; f.classList.toggle('drv', car.in); $('carhud').hidden = !car.in; $('ped').hidden = !(car.in && settings.drive === 'btn');
   }
   if (car.in) { $('chS').textContent = Math.round(Math.abs(car.v) * 3.6); $('chF').style.width = car.fuel + '%'; $('chF').style.background = car.fuel < 20 ? '#ff5a4a' : '#ffb347'; $('chH').style.width = car.hp + '%'; $('chH').style.background = car.hp < 30 ? '#ff5a4a' : '#7fd58a'; }
 }
@@ -1074,6 +1081,36 @@ $('bUse').addEventListener('click', () => { if (!playing) return; car.in ? leave
 $('bFix').addEventListener('click', () => { if (playing) carFix(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveCar(); });
 window.addEventListener('pagehide', saveCar);
+
+/* ---------- settings ---------- */
+const pedal = { gas: 0, brk: 0, l: 0, r: 0 };
+const DRIVE_HINT = { split: 'Слева стик: вверх газ, вниз тормоз и задний ход. Справа стик: влево и вправо руль.', btn: 'Слева кнопки ГАЗ и ТОРМОЗ, справа кнопки руля ◀ ▶.', one: 'Один левый стик: вверх газ, вниз тормоз, вбок руль.' };
+function applySettings() {
+  $('bEdit').hidden = !settings.dev; $('bTime').hidden = !settings.dev; $('perf').hidden = !settings.dev;
+  if (!settings.dev && build.on && build.mode === 'dev') setBuild(null);
+  for (const id of ['clock', 'phase', 'zname']) $(id).hidden = !settings.hudClock;
+  $('res').hidden = !settings.hudRes;
+  muted = !settings.sound; if (master) master.gain.value = muted ? 0 : .8;
+  torch.castShadow = !!settings.shTorch;
+  if (!settings.shDay) sun.castShadow = false;
+  $('hud').classList.toggle('pedmode', settings.drive === 'btn');
+  carUiKey = '';
+  document.querySelectorAll('#set .seg').forEach(sg => { const k = sg.dataset.k; sg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(settings[k]) === b.dataset.v)); });
+  $('driveHint').textContent = DRIVE_HINT[settings.drive]; $('sens').value = settings.sens; $('sensV').textContent = Number(settings.sens).toFixed(1);
+  try { localStorage.setItem(SETK, JSON.stringify(settings)); } catch (e) { }
+}
+document.querySelectorAll('#set .seg button').forEach(b => b.addEventListener('click', () => {
+  const k = b.parentNode.dataset.k, v = b.dataset.v; settings[k] = v === '1' ? true : v === '0' ? false : v; applySettings();
+}));
+$('sens').addEventListener('input', () => { settings.sens = parseFloat($('sens').value); applySettings(); });
+$('bSet').addEventListener('click', () => { $('set').hidden = false; });
+$('sClose').addEventListener('click', () => { $('set').hidden = true; });
+for (const [id, k] of [['pGas', 'gas'], ['pBrk', 'brk'], ['pL', 'l'], ['pR', 'r']]) {
+  const el = $(id);
+  el.addEventListener('pointerdown', e => { e.preventDefault(); pedal[k] = 1; el.classList.add('on'); try { el.setPointerCapture(e.pointerId); } catch (er) { } });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { pedal[k] = 0; el.classList.remove('on'); });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
 
 /* ---------- loop ---------- */
 const cam = { x: 0, z: 0 };
@@ -1185,11 +1222,11 @@ function frame(now) {
 newPlayer(0, S / 2 - 8);
 loadZone(car.placed ? car.zone : 0);
 if (!car.placed) { carDefault(); saveCar(); rebuildNow(); P.z = S / 2 - 8; P.x = roadX(P.z); } else { P.x = car.x - Math.sin(car.ang) * 3.2; P.z = car.z + Math.cos(car.ang) * 3.2; } cam.x = P.x; cam.z = P.z;
-applyTime(hour);
+applyTime(hour); applySettings();
 $('go').addEventListener('click', () => {
   initAudio(); goFullscreen(); $('scr').hidden = true; $('hud').hidden = false; playing = true;
   banner(zone.name, 2600);
 });
-window.__g = { car, enterCar, leaveCar, carFix, enemies, mkEnemy, hurt: hurtPlayer, setFiring(v) { firing = v; }, get ammo() { return ammo; }, get inv() { return inv; }, get build() { return build; }, get P() { return P; }, setTime(h) { hour = h; }, get zoneIdx() { return zoneIdx; }, get S() { return S; }, keys, build, start() { $('go').click(); }, setBuild, selAct, addObj(t, x, z) { zoneD.objs.push(makeObj(t, x, z)); build.sel = zoneD.objs.length - 1; touchEdit(); rebuildNow(); }, get objs() { return zoneD.objs; }, get lamps() { return zone.dyn.lamps; }, project(x, z) { const v = new THREE.Vector3(x, 0, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, plots() { return zoneD.objs.filter(o => o.t === 'plot'); }, plotAt, roadX: z => roadX(z) };
+window.__g = { settings, applySettings, sun, car, enterCar, leaveCar, carFix, enemies, mkEnemy, hurt: hurtPlayer, setFiring(v) { firing = v; }, get ammo() { return ammo; }, get inv() { return inv; }, get build() { return build; }, get P() { return P; }, setTime(h) { hour = h; }, get zoneIdx() { return zoneIdx; }, get S() { return S; }, keys, build, start() { $('go').click(); }, setBuild, selAct, addObj(t, x, z) { zoneD.objs.push(makeObj(t, x, z)); build.sel = zoneD.objs.length - 1; touchEdit(); rebuildNow(); }, get objs() { return zoneD.objs; }, get lamps() { return zone.dyn.lamps; }, project(x, z) { const v = new THREE.Vector3(x, 0, z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; }, plots() { return zoneD.objs.filter(o => o.t === 'plot'); }, plotAt, roadX: z => roadX(z) };
 requestAnimationFrame(frame);
 })();
