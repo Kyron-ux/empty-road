@@ -381,9 +381,10 @@ function pm(key) {
   return (PMC[key] = defs[key]());
 }
 const lvOf = o => clamp(o.lv || 1, 1, 3);
+const WH = 2.4;   // wall height, metres
 function buildFloor(o, parent) { box(parent, pm('floor' + lvOf(o)), (o.gx + .5) * CS, .06, (o.gz + .5) * CS, CS - .02, .12, CS - .02, 0, false).castShadow = false; }
 function buildWall(o, parent) {
-  const lv = lvOf(o), H = 1.8, T = .14, along = o.e === 'n';
+  const lv = lvOf(o), H = WH, T = .14, along = o.e === 'n';
   const cx = along ? (o.gx + .5) * CS : o.gx * CS, cz = along ? o.gz * CS : (o.gz + .5) * CS;
   const g = new THREE.Group(); g.position.set(cx, 0, cz); if (!along) g.rotation.y = Math.PI / 2; parent.add(g);
   const m = pm('wall' + lv), L = CS - .1;
@@ -391,13 +392,13 @@ function buildWall(o, parent) {
   const obb = (ox, hx) => along ? addOBB(cx + ox, cz, hx, T / 2 + .02, 0) : addOBB(cx, cz + ox, T / 2 + .02, hx, 0);
   if (o.k === 'solid') { box(g, m, 0, H / 2, 0, L, H, T); obb(0, CS / 2); }
   else if (o.k === 'window') {
-    box(g, m, 0, .45, 0, L, .9, T); box(g, m, 0, H - .15, 0, L, .3, T); box(g, pm('glass'), 0, 1.2, 0, L - .1, .6, .04, 0, false);
-    box(g, pm('post'), 0, 1.2, 0, .06, .6, .08); obb(0, CS / 2);
+    box(g, m, 0, .45, 0, L, .9, T); box(g, m, 0, H - .25, 0, L, .5, T); box(g, pm('glass'), 0, 1.4, 0, L - .1, 1, .04, 0, false);
+    box(g, pm('post'), 0, 1.4, 0, .06, 1, .08); obb(0, CS / 2);
   } else {
-    const sw = .4;
-    for (const s of [-1, 1]) { box(g, m, s * (CS / 2 - sw / 2 - .05), H / 2, 0, sw, H, T); obb(s * (CS / 2 - .22), .22); }
+    const sw = .3;
+    for (const s of [-1, 1]) { box(g, m, s * (CS / 2 - sw / 2 - .05), H / 2, 0, sw, H, T); obb(s * (CS / 2 - .2), .2); }
     box(g, m, 0, H - .2, 0, L, .4, T);
-    const lf = box(g, m, 0, .7, 0, 1.1, 1.4, .06); lf.position.set(-.6, .7, .55); lf.rotation.y = Math.PI / 2;
+    const lf = box(g, m, 0, 1, 0, 1.25, 2, .06); lf.position.set(-.65, 1, .62); lf.rotation.y = Math.PI / 2;
   }
 }
 function buildFurn(o, parent) {
@@ -472,13 +473,13 @@ const playerG = new THREE.Group(); scene.add(playerG);
 const legs = [], arms = [];
 (function () {
   const part = (mat, w, h, d, x, y, z, parent) => { const m = new THREE.Mesh(G.box, mat); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; (parent || playerG).add(m); return m; };
-  part(M.cloth, .32, .62, .62, 0, 1.15, 0); part(M.pack, .3, .5, .46, -.28, 1.2, 0);
-  const head = new THREE.Mesh(G.sphere, M.skin); head.scale.setScalar(.38); head.position.set(.02, 1.68, 0); head.castShadow = true; playerG.add(head);
-  part(M.dark, .4, .12, .42, .02, 1.84, 0);
-  for (const z of [-.15, .15]) { const lg = new THREE.Group(); lg.position.set(0, .8, z); const l = part(M.steel, .2, .8, .2, 0, -.4, 0, lg); legs.push(lg); playerG.add(lg); }
-  for (const z of [-.4, .4]) { const ag = new THREE.Group(); ag.position.set(0, 1.4, z); part(M.cloth, .5, .16, .16, .25, 0, 0, ag); arms.push(ag); playerG.add(ag); }
-  const fl = part(M.dark, .34, .1, .1, .6, 1.38, .2); fl.castShadow = false;
-  part(M.lamp, .06, .12, .12, .8, 1.38, .2).castShadow = false;
+  part(M.cloth, .28, .62, .44, 0, 1.1, 0); part(M.pack, .24, .5, .36, -.24, 1.14, 0);
+  const head = new THREE.Mesh(G.sphere, M.skin); head.scale.setScalar(.3); head.position.set(.02, 1.58, 0); head.castShadow = true; playerG.add(head);
+  part(M.dark, .34, .09, .34, .02, 1.72, 0);
+  for (const z of [-.11, .11]) { const lg = new THREE.Group(); lg.position.set(0, .8, z); const l = part(M.steel, .17, .8, .17, 0, -.4, 0, lg); legs.push(lg); playerG.add(lg); }
+  for (const z of [-.29, .29]) { const ag = new THREE.Group(); ag.position.set(0, 1.34, z); part(M.cloth, .46, .13, .13, .22, 0, 0, ag); arms.push(ag); playerG.add(ag); }
+  const fl = part(M.dark, .3, .09, .09, .5, 1.3, .22); fl.castShadow = false;
+  part(M.lamp, .05, .11, .11, .68, 1.3, .22).castShadow = false;
 })();
 function newPlayer(x, z) { P = { hp: 100, dead: false, x, z, aim: -Math.PI / 2, light: true, ph: 0, speed: 0, step: 0 }; }
 
@@ -615,7 +616,7 @@ function updateGhost() {
   ghostMat.color.setHex(why ? 0xff5a36 : 0x59d98a);
   const [x0, z0, x1, z1] = pieceRect(o), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   if (o.t === 'floor') { ghostMesh.scale.set(CS - .04, .16, CS - .04); ghostMesh.position.set(cx, .1, cz); ghostMesh.rotation.y = 0; }
-  else if (o.t === 'wall') { ghostMesh.scale.set(CS, 1.8, .22); ghostMesh.position.set(cx, .9, cz); ghostMesh.rotation.y = o.e === 'n' ? 0 : Math.PI / 2; }
+  else if (o.t === 'wall') { ghostMesh.scale.set(CS, WH, .22); ghostMesh.position.set(cx, WH / 2, cz); ghostMesh.rotation.y = o.e === 'n' ? 0 : Math.PI / 2; }
   else { const sz = o.k === 'bed' ? [1, .7, 1.9] : o.k === 'bench' ? [1.8, 1, .9] : o.k === 'lamp' ? [.5, 2.2, .5] : [1.3, 1.1, 1.3]; ghostMesh.scale.set(sz[0], sz[1], sz[2]); ghostMesh.position.set(cx, sz[1] / 2, cz); ghostMesh.rotation.y = (o.rot || 0) * Math.PI / 2; }
 }
 function groundAt(cx, cy) { ndc.set(cx / W * 2 - 1, -(cy / H) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hit) ? hit : null; }
@@ -852,7 +853,7 @@ let spawnT = 5, fireCd = 0, firing = false, hurtT = 0, lastHurt = 99, noTgT = 0;
 const tracer = new THREE.Mesh(G.box, new THREE.MeshBasicMaterial({ color: 0xffe6a8, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
 tracer.visible = false; scene.add(tracer); let tracerT = 0;
 const mflash = glowSprite(scene, 0, 1.3, 0, 1.6, 0xffc070); mflash.material.opacity = 0; let flashT = 0;
-(function () { const gun = new THREE.Mesh(G.box, M.dark); gun.scale.set(.34, .12, .09); gun.position.set(.55, 1.28, -.2); playerG.add(gun); })();
+(function () { const gun = new THREE.Mesh(G.box, M.dark); gun.scale.set(.34, .12, .09); gun.position.set(.5, 1.26, -.2); playerG.add(gun); })();
 
 function mkEnemy(x, z) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
@@ -948,16 +949,26 @@ function findTarget() {
   for (const e of enemies) { if (e.dying) continue; const d = Math.hypot(e.x - P.x, e.z - P.z); if (d > FIRE_R || d >= bd) continue; if (blocked(P.x, P.z, e.x, e.z)) continue; best = e; bd = d; }
   return best;
 }
-function shoot(t) {
+function fireShot(tx, tz, target) {
   ammo--; saveAmmo(); updateRes(); fireCd = FIRE_CD;
-  P.aim = Math.atan2(t.z - P.z, t.x - P.x);
-  const dx = Math.cos(P.aim), dz = Math.sin(P.aim), mx = P.x + dx * .9, mz = P.z + dz * .9, len = Math.hypot(t.x - mx, t.z - mz);
-  tracer.visible = true; tracer.position.set((mx + t.x) / 2, 1.1, (mz + t.z) / 2); tracer.scale.set(len, .05, .05); tracer.rotation.y = -Math.atan2(t.z - mz, t.x - mx); tracerT = .09;
+  const dx = Math.cos(P.aim), dz = Math.sin(P.aim), mx = P.x + dx * .9, mz = P.z + dz * .9, len = Math.max(.5, Math.hypot(tx - mx, tz - mz));
+  tracer.visible = true; tracer.position.set((mx + tx) / 2, 1.1, (mz + tz) / 2); tracer.scale.set(len, .05, .05); tracer.rotation.y = -Math.atan2(tz - mz, tx - mx); tracerT = .09;
   mflash.position.set(mx, 1.3, mz); flashT = .06;
   burst(.55, .2, 2600, 260); setTimeout(() => burst(.18, .1, 900, 200), 60);
-  t.hp -= DMG; t.flash = .1; t.aggro = true;
   for (const e of enemies) if (!e.dying && Math.hypot(e.x - P.x, e.z - P.z) < 30) e.aggro = true;
-  if (t.hp <= 0) killE(t);
+  if (target) { target.hp -= DMG; target.flash = .1; if (target.hp <= 0) killE(target); }
+}
+function shoot(t) { P.aim = Math.atan2(t.z - P.z, t.x - P.x); fireShot(t.x, t.z, t); }
+function shootFree() {
+  // no auto-target: fire along the aim direction; hits the first monster on the line, stops at obstacles
+  const dx = Math.cos(P.aim), dz = Math.sin(P.aim); let ex = P.x + dx * FIRE_R, ez = P.z + dz * FIRE_R, hit = null;
+  for (let d = 1; d <= FIRE_R; d += .3) {
+    const x = P.x + dx * d, z = P.z + dz * d;
+    if (d > 1.2 && pointSolid(x, z)) { ex = x; ez = z; break; }
+    for (const e of enemies) if (!e.dying && Math.hypot(e.x - x, e.z - z) < .6) { hit = e; break; }
+    if (hit) { ex = x; ez = z; break; }
+  }
+  fireShot(ex, ez, hit);
 }
 function combatTick(dt) {
   hurtT = Math.max(0, hurtT - dt); $('hurt').style.opacity = Math.min(1, hurtT * 1.3);
@@ -968,10 +979,8 @@ function combatTick(dt) {
   updEnemies(dt);
   fireCd = Math.max(0, fireCd - dt); noTgT = Math.max(0, noTgT - dt);
   if ((firing || keys.Space) && !P.dead && !transitioning && !car.in) {
-    const t = findTarget();
-    if (!t) { if (noTgT <= 0) { noTgT = 1.2; toastSmall('Нет целей'); } }
-    else if (ammo <= 0) { if (noTgT <= 0) { noTgT = 1.2; toastSmall('Патроны кончились'); } }
-    else { P.aim = Math.atan2(t.z - P.z, t.x - P.x); if (fireCd <= 0) shoot(t); }
+    if (ammo <= 0) { if (noTgT <= 0) { noTgT = 1.2; toastSmall('Патроны кончились'); } }
+    else { const t = findTarget(); if (t) { P.aim = Math.atan2(t.z - P.z, t.x - P.x); if (fireCd <= 0) shoot(t); } else if (fireCd <= 0) shootFree(); }
   }
 }
 const bf = $('bFire');
@@ -1192,7 +1201,7 @@ function update(dt) {
   P.speed = lerp(P.speed, speed, Math.min(1, dt * 10));
   if (mag && !driving) { P.x += ix * speed * dt; P.z += iz * speed * dt; }
   carTick(dt, ix, iz, mag);
-  if (!car.in) resolve(P, .45);
+  if (!car.in) resolve(P, .36);
   const rx = roadX(clamp(P.z, -S / 2, S / 2)), inGate = Math.abs(P.x - rx) < 5.5;
   P.x = clamp(P.x, -S / 2 + 2, S / 2 - 2);
   if (!inGate) P.z = clamp(P.z, -S / 2 + 2, S / 2 - 2);
